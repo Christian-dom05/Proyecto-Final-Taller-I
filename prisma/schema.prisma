@@ -1,0 +1,55 @@
+// Prisma schema for the Reservation system
+// Departments: Sala Docente, Marketing, Plataforma Estudiantil, Informaciones (host)
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model Department {
+  id          String   @id @default(cuid())
+  name        String   @unique
+  code        String   @unique // SALA_DOCENTE | MARKETING | PLATAFORMA_ESTUDIANTIL | INFORMACIONES
+  canManageAll Boolean @default(false) // true for Informaciones
+  // location type this department can reserve
+  locationType String  @default("NONE") // AULA | AUDITORIO | CANCHA | NONE
+  users       User[]
+  reservations Reservation[]
+  createdAt   DateTime @default(now())
+}
+
+model User {
+  id           String   @id @default(cuid())
+  username     String   @unique
+  passwordHash String
+  displayName  String
+  departmentId String
+  department   Department @relation(fields: [departmentId], references: [id])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
+
+model Reservation {
+  id            String   @id @default(cuid())
+  marcaTemporal DateTime @default(now())
+  fechaActividad DateTime
+  departmentId  String
+  department    Department @relation(fields: [departmentId], references: [id])
+  nombreActividad String
+  horarioInicio String // "HH:MM"
+  horarioFin    String // "HH:MM"
+  lugar         String   // "AULA 406" | "AUDITORIO" | "CANCHA"
+  notas         String?
+  responsable   String
+  tipoReserva   String   // "INTERNA" | "EXTERNA - ALQUILER"
+  numeroFactura String?
+  contacto      String?
+  estado        String   @default("CONFIRMADO") // "CONFIRMADO" | "CANCELADO"
+  createdBy     String?
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+}
