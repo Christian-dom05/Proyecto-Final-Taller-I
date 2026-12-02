@@ -6,9 +6,20 @@ import type { UserSession, DepartmentInfo } from "./types";
 const SECRET = process.env.AUTH_SECRET || "reservas-dev-secret-key-change-me";
 export const COOKIE_NAME = "reservas_session";
 
+// Cookie options for first-party contexts (direct navigation, localhost).
 export const COOKIE_OPTIONS = {
   httpOnly: true,
   sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 7, // 7 days
+};
+
+// Cookie options for cross-site/iframe contexts (e.g. the sandbox preview panel
+// served over HTTPS). These require SameSite=None + Secure to be sent at all.
+export const COOKIE_OPTIONS_CROSS_SITE = {
+  httpOnly: true,
+  sameSite: "none" as const,
+  secure: true,
   path: "/",
   maxAge: 60 * 60 * 24 * 7, // 7 days
 };
@@ -52,10 +63,7 @@ export function createSessionToken(userId: string): string {
   return sign(Buffer.from(payload).toString("base64url"));
 }
 
-export async function getCurrentUser(): Promise<UserSession | null> {
-  const store = await cookies();
-  const token = store.get(COOKIE_NAME)?.value;
-  if (!token) return null;
+async function userFromToken(token: string): Promise<UserSession | null> {
   const payloadB64 = verify(token);
   if (!payloadB64) return null;
   let payload: { uid: string; ts: number };
@@ -83,4 +91,27 @@ export async function getCurrentUser(): Promise<UserSession | null> {
     departmentId: user.departmentId,
     department: dept,
   };
+}
+
+export async function getCurrentUser(): Promise<UserSession | null> {
+  const store = await cookies();
+  const token = store.get(COOKIE_NAME)?.value;
+  if (!token) return null;
+  return userFromToken(token);
+}
+
+// Resolve the authenticated user from an incoming API request.
+// Primary mechanism: "Authorization: Bearer <token>" header (works even when
+// cookies are blocked, e.g. cross-site iframes such as the preview panel).
+// Fallback: session cookie (works in first-party contexts).
+export async function getRequestUser(req: Request): Promise<UserSession | null> {
+  const authHeader = req.headers.get("authorization") ?? req.headers.get("Authorization");
+  if (authHeader && authHeader.toLowerCase().startsWith("bearer ")) {
+    const token = authHeader.slice(7).trim();
+    if (token) {
+      const user = await userFromToken(token);
+      if (user) return user;
+    }
+  }
+  return getCurrentUser();
 }

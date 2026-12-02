@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog";
 import { Loader2, Save, Ban } from "lucide-react";
 import { toast } from "sonner";
+import { apiFetch } from "@/lib/api-client";
 import {
   HOUR_START,
   HOUR_END,
@@ -200,9 +201,8 @@ export function ReservationForm({
     try {
       const payload = await buildPayload();
       const url = isEdit ? `/api/reservations/${initial!.id}` : "/api/reservations";
-      const res = await fetch(url, {
+      const res = await apiFetch(url, {
         method: isEdit ? "PATCH" : "POST",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
       });
       const data = await res.json();
@@ -229,9 +229,8 @@ export function ReservationForm({
     if (!initial) return;
     setCancelling(true);
     try {
-      const res = await fetch(`/api/reservations/${initial.id}`, {
+      const res = await apiFetch(`/api/reservations/${initial.id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ estado: "CANCELADO" }),
       });
       const data = await res.json();

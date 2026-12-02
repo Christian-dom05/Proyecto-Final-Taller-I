@@ -1,12 +1,12 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getRequestUser } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
 // List departments (for selecting who reserves, used by Informaciones)
-export async function GET() {
-  const me = await getCurrentUser();
+export async function GET(req: Request) {
+  const me = await getRequestUser(req);
   if (!me) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }

@@ -2,6 +2,7 @@
 
 import { create } from "zustand";
 import type { UserSession } from "@/lib/types";
+import { getToken, setToken } from "@/lib/api-client";
 
 interface AuthState {
   user: UserSession | null;
@@ -21,11 +22,16 @@ export const useAuthStore = create<AuthState>((set) => ({
   setLoading: (loading) => set({ loading }),
   setInitialized: (initialized) => set({ initialized }),
   logout: async () => {
+    // Clear the stored token first so no further request uses it.
+    setToken(null);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" });
     } catch {
-      // ignore
+      // ignore network errors during logout
     }
     set({ user: null });
   },
 }));
+
+// Re-export so callers (e.g. login screen) can persist the token on login.
+export { setToken, getToken };

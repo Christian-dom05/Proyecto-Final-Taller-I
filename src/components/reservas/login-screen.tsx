@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useAuthStore } from "@/store/auth-store";
+import { setToken } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,12 +31,16 @@ export function LoginScreen() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ username, password }),
+        credentials: "same-origin",
       });
       const data = await res.json();
       if (!res.ok) {
         toast.error(data.error ?? "Error al iniciar sesión");
         return;
       }
+      // Persist the session token (primary auth mechanism, works in iframes
+      // where cookies may be blocked).
+      if (data.token) setToken(data.token);
       setUser(data);
       toast.success(`Bienvenido, ${data.displayName}`);
     } catch {

@@ -15,6 +15,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { CalendarDays, ChevronLeft, ChevronRight, Plus, LogOut, MapPin } from "lucide-react";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth-store";
+import { apiFetch } from "@/lib/api-client";
 import { CalendarGrid } from "./calendar-grid";
 import { ReservationForm } from "./reservation-form";
 import { deptStyle, LOCATION_TYPE_LABELS } from "@/lib/dept-ui";
@@ -40,9 +41,10 @@ export function CalendarApp() {
   const roomsQuery = useQuery({
     queryKey: ["rooms", user.id],
     queryFn: async () => {
-      const res = await fetch("/api/rooms");
+      const res = await apiFetch("/api/rooms");
+      if (!res.ok) throw new Error("No autenticado");
       const data = await res.json();
-      return data as { locations: string[]; groups: RoomGroup[] };
+      return (data as { locations: string[]; groups: RoomGroup[] }) ?? null;
     },
     staleTime: Infinity,
   });
@@ -59,7 +61,8 @@ export function CalendarApp() {
     enabled: !!user.id,
     queryFn: async () => {
       try {
-        const res = await fetch("/api/departments");
+        const res = await apiFetch("/api/departments");
+        if (!res.ok) throw new Error("No autenticado");
         const data = await res.json();
         return (data?.departments as DepartmentInfo[]) ?? null;
       } catch (err) {
@@ -78,9 +81,10 @@ export function CalendarApp() {
         end: weekEndExclusive.toISOString(),
         location: effectiveLocation,
       });
-      const res = await fetch(`/api/reservations?${params.toString()}`);
+      const res = await apiFetch(`/api/reservations?${params.toString()}`);
+      if (!res.ok) throw new Error("No autenticado");
       const data = await res.json();
-      return data.reservations as ReservationData[];
+      return (data.reservations as ReservationData[]) ?? [];
     },
     enabled: !!effectiveLocation,
   });

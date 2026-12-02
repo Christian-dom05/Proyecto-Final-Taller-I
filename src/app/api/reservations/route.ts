@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getRequestUser } from "@/lib/auth";
 import {
   isWithinAllowedHours,
   timeToMinutes,
@@ -52,7 +52,7 @@ function timesOverlap(s1: string, e1: string, s2: string, e2: string): boolean {
 
 // GET: list reservations for a date range and optional location, filtered by visibility.
 export async function GET(req: Request) {
-  const me = await getCurrentUser();
+  const me = await getRequestUser(req);
   if (!me) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
@@ -103,7 +103,7 @@ export async function GET(req: Request) {
 
 // POST: create a new reservation
 export async function POST(req: Request) {
-  const me = await getCurrentUser();
+  const me = await getRequestUser(req);
   if (!me) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }

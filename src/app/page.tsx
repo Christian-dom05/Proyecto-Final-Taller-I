@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useAuthStore } from "@/store/auth-store";
 import { LoginScreen } from "@/components/reservas/login-screen";
 import { CalendarApp } from "@/components/reservas/calendar-app";
+import { apiFetch } from "@/lib/api-client";
 import { Loader2 } from "lucide-react";
 
 function makeQueryClient() {
@@ -36,7 +37,7 @@ export default function Home() {
     let active = true;
     (async () => {
       try {
-        const res = await fetch("/api/auth/me");
+        const res = await apiFetch("/api/auth/me");
         const data = await res.json();
         if (active) {
           setUser(data.user ?? null);

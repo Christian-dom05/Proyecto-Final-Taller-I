@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getCurrentUser } from "@/lib/auth";
+import { getRequestUser } from "@/lib/auth";
 import {
   getDepartmentLocations,
   LOCATION_GROUPS,
@@ -8,8 +8,8 @@ import {
 export const runtime = "nodejs";
 
 // Returns the locations the current user can view/manage based on their department.
-export async function GET() {
-  const me = await getCurrentUser();
+export async function GET(req: Request) {
+  const me = await getRequestUser(req);
   if (!me) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }

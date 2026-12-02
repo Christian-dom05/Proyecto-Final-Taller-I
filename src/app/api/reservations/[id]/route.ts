@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { getCurrentUser } from "@/lib/auth";
+import { getRequestUser } from "@/lib/auth";
 import {
   isWithinAllowedHours,
   timeToMinutes,
@@ -49,7 +49,7 @@ function serialize(r: any) {
 
 // PATCH: update a reservation (change horario, status -> cancel, etc.)
 export async function PATCH(req: Request, { params }: { params: Promise<{ id: string }> }) {
-  const me = await getCurrentUser();
+  const me = await getRequestUser(req);
   if (!me) {
     return NextResponse.json({ error: "No autenticado" }, { status: 401 });
   }
