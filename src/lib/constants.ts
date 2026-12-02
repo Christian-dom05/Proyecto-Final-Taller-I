@@ -52,6 +52,39 @@ export const AULA_LIST = buildAulaList();
 export const AUDITORIO = "AUDITORIO";
 export const CANCHA = "CANCHA";
 
+// Sentinel value for the calendar "Aula" view: shows reservations of ALL aulas
+// combined (aggregate view), instead of a specific aula.
+export const VIEW_ALL_AULAS = "__AULAS__";
+
+// Check whether a calendar view value is the aggregate "all aulas" view.
+export function isAllAulasView(view: string): boolean {
+  return view === VIEW_ALL_AULAS;
+}
+
+// Human label for a calendar view value (used in the toolbar and summaries).
+export function locationViewLabel(view: string): string {
+  if (view === VIEW_ALL_AULAS) return "Aula (todas)";
+  if (view === CANCHA) return "Cancha";
+  if (view === AUDITORIO) return "Auditorio";
+  return view;
+}
+
+// Default calendar view per department: aula departments + host start on the
+// aggregate "Aula" view; the others start on their single location.
+export function defaultLocationView(departmentCode: string): string {
+  switch (departmentCode) {
+    case "SALA_DOCENTE":
+    case "INFORMACIONES":
+      return VIEW_ALL_AULAS;
+    case "MARKETING":
+      return AUDITORIO;
+    case "PLATAFORMA_ESTUDIANTIL":
+      return CANCHA;
+    default:
+      return VIEW_ALL_AULAS;
+  }
+}
+
 // All locations grouped
 export const LOCATION_GROUPS = [
   { label: "Aulas", type: "AULA", items: AULA_LIST },
@@ -141,4 +174,17 @@ export function isWithinAllowedHours(start: string, end: string): boolean {
 // Validate time string "HH:MM"
 export function isValidTimeFormat(time: string): boolean {
   return /^\d{2}:\d{2}$/.test(time) && timeToMinutes(time) >= 0 && timeToMinutes(time) <= 23 * 60 + 59;
+}
+
+// Validate a plain date string "YYYY-MM-DD" (the format stored in the DB).
+// Checks the regex and that the date really exists in the calendar.
+export function isValidDateString(value: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const [y, m, d] = value.split("-").map(Number);
+  const dt = new Date(Date.UTC(y, m - 1, d));
+  return (
+    dt.getUTCFullYear() === y &&
+    dt.getUTCMonth() === m - 1 &&
+    dt.getUTCDate() === d
+  );
 }

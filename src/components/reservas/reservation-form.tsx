@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -22,6 +22,8 @@ import {
   HOUR_END,
   RESERVATION_TYPES,
   RESERVATION_STATES,
+  AUDITORIO,
+  CANCHA,
   getDepartmentLocations,
 } from "@/lib/constants";
 import type { ReservationData, UserSession, DepartmentInfo } from "@/lib/types";
@@ -76,6 +78,11 @@ export function ReservationForm({
 
   // Locations the acting user can manage
   const manageableLocations = useMemo(() => getDepartmentLocations(user.department.code), [user.department.code]);
+  const aulaOptions = useMemo(() => manageableLocations.filter((l) => l.startsWith("AULA")), [manageableLocations]);
+  const otherOptions = useMemo(
+    () => manageableLocations.filter((l) => l === CANCHA || l === AUDITORIO),
+    [manageableLocations]
+  );
 
   const [fechaActividad, setFechaActividad] = useState("");
   const [departmentId, setDepartmentId] = useState("");
@@ -114,8 +121,8 @@ export function ReservationForm({
   useEffect(() => {
     if (!open) return;
     if (initial) {
-      const d = new Date(initial.fechaActividad);
-      setFechaActividad(`${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`);
+      // fechaActividad is a plain "YYYY-MM-DD" string: use it directly.
+      setFechaActividad(initial.fechaActividad);
       setDepartmentId(initial.departmentId);
       setNombreActividad(initial.nombreActividad);
       setHorarioInicio(initial.horarioInicio);
@@ -128,7 +135,9 @@ export function ReservationForm({
       setContacto(initial.contacto ?? "");
       setEstado(initial.estado);
     } else {
-      const loc = defaultLocation ?? manageableLocations[0] ?? "";
+      // When the calendar is on the aggregate "Aula" view there is no specific
+      // aula preselected: the user must pick one in this form.
+      const loc = defaultLocation ?? "";
       setFechaActividad(defaultDate ?? "");
       setDepartmentId(canChooseDept ? ownerDeptForLocation(loc) : user.departmentId);
       setNombreActividad("");
@@ -170,7 +179,7 @@ export function ReservationForm({
       if (f > HOUR_END * 60) e.horario = `Fin máximo ${pad(HOUR_END)}:00`;
       if (f <= s) e.horario = "El fin debe ser mayor que el inicio";
     }
-    if (!lugar) e.lugar = "Seleccione un lugar";
+    if (!lugar) e.lugar = "Seleccione el aula o ambiente";
     if (!responsable.trim()) e.responsable = "Obligatorio";
     if (tipoReserva === "EXTERNA - ALQUILER" && !numeroFactura.trim())
       e.numeroFactura = "Requerido para reservas externas";
@@ -300,14 +309,29 @@ export function ReservationForm({
             <Label htmlFor="lugar">Lugar / Aula solicitada *</Label>
             <Select value={lugar} onValueChange={handleLugarChange}>
               <SelectTrigger id="lugar">
-                <SelectValue placeholder="Seleccione..." />
+                <SelectValue placeholder="Seleccione el ambiente..." />
               </SelectTrigger>
               <SelectContent className="max-h-72">
-                {manageableLocations.map((loc) => (
-                  <SelectItem key={loc} value={loc}>
-                    {loc}
-                  </SelectItem>
-                ))}
+                {aulaOptions.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel>Aulas</SelectLabel>
+                    {aulaOptions.map((loc) => (
+                      <SelectItem key={loc} value={loc}>
+                        {loc}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+                {otherOptions.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel>Ambientes</SelectLabel>
+                    {otherOptions.map((loc) => (
+                      <SelectItem key={loc} value={loc}>
+                        {loc === CANCHA ? "Cancha" : loc === AUDITORIO ? "Auditorio" : loc}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
               </SelectContent>
             </Select>
             {errors.lugar && <p className="text-xs text-destructive">{errors.lugar}</p>}

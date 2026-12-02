@@ -59,10 +59,10 @@ export default function Home() {
   return (
     <QueryClientProvider client={queryClient}>
       {booting || !initialized ? (
-        <div className="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-slate-950">
+        <div className="min-h-screen flex items-center justify-center bg-sky-50/60 dark:bg-slate-950">
           <div className="flex flex-col items-center gap-3 text-muted-foreground">
-            <Loader2 className="size-7 animate-spin text-violet-600" />
-            <p className="text-sm">Cargando sistema de reservas...</p>
+            <Loader2 className="size-7 animate-spin text-blue-600" />
+            <p className="text-sm">Cargando Renur...</p>
           </div>
         </div>
       ) : user ? (

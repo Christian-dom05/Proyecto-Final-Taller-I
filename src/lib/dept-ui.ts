@@ -1,4 +1,6 @@
 // UI helpers for departments: colors, labels, etc.
+// Renur palette: blue (Sala Docente), yellow (Marketing), celeste/sky
+// (Plataforma Estudiantil), navy (Informaciones) on white backgrounds.
 
 export interface DeptStyle {
   badgeClass: string;
@@ -9,27 +11,27 @@ export interface DeptStyle {
 
 export const DEPARTMENT_STYLES: Record<string, DeptStyle> = {
   SALA_DOCENTE: {
-    badgeClass: "bg-emerald-100 text-emerald-800 border-emerald-200 dark:bg-emerald-950 dark:text-emerald-300 dark:border-emerald-900",
-    blockClass: "bg-emerald-500/90 text-white border-emerald-600 hover:bg-emerald-600",
-    dotClass: "bg-emerald-500",
+    badgeClass: "bg-blue-100 text-blue-800 border-blue-200 dark:bg-blue-950 dark:text-blue-300 dark:border-blue-900",
+    blockClass: "bg-blue-600 text-white border-blue-700 hover:bg-blue-700",
+    dotClass: "bg-blue-600",
     label: "Sala Docente",
   },
   MARKETING: {
     badgeClass: "bg-amber-100 text-amber-800 border-amber-200 dark:bg-amber-950 dark:text-amber-300 dark:border-amber-900",
-    blockClass: "bg-amber-500/90 text-white border-amber-600 hover:bg-amber-600",
-    dotClass: "bg-amber-500",
+    blockClass: "bg-amber-400 text-slate-900 border-amber-500 hover:bg-amber-500",
+    dotClass: "bg-amber-400",
     label: "Marketing",
   },
   PLATAFORMA_ESTUDIANTIL: {
-    badgeClass: "bg-rose-100 text-rose-800 border-rose-200 dark:bg-rose-950 dark:text-rose-300 dark:border-rose-900",
-    blockClass: "bg-rose-500/90 text-white border-rose-600 hover:bg-rose-600",
-    dotClass: "bg-rose-500",
+    badgeClass: "bg-sky-100 text-sky-800 border-sky-200 dark:bg-sky-950 dark:text-sky-300 dark:border-sky-900",
+    blockClass: "bg-sky-400 text-slate-900 border-sky-500 hover:bg-sky-500",
+    dotClass: "bg-sky-400",
     label: "Plataforma Estudiantil",
   },
   INFORMACIONES: {
-    badgeClass: "bg-violet-100 text-violet-800 border-violet-200 dark:bg-violet-950 dark:text-violet-300 dark:border-violet-900",
-    blockClass: "bg-violet-500/90 text-white border-violet-600 hover:bg-violet-600",
-    dotClass: "bg-violet-500",
+    badgeClass: "bg-blue-100 text-blue-900 border-blue-300 dark:bg-blue-950 dark:text-blue-200 dark:border-blue-900",
+    blockClass: "bg-blue-900 text-white border-blue-950 hover:bg-blue-950",
+    dotClass: "bg-blue-900",
     label: "Informaciones",
   },
 };

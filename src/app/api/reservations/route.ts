@@ -7,6 +7,10 @@ import {
   canManageLocation,
   getDepartmentLocations,
   locationTypeOf,
+  isValidDateString,
+  VIEW_ALL_AULAS,
+  isAllAulasView,
+  AULA_LIST,
 } from "@/lib/constants";
 import type { ReservationData } from "@/lib/types";
 
@@ -16,7 +20,7 @@ function serialize(r: any): ReservationData {
   return {
     id: r.id,
     marcaTemporal: r.marcaTemporal.toISOString(),
-    fechaActividad: r.fechaActividad.toISOString(),
+    fechaActividad: r.fechaActividad, // plain "YYYY-MM-DD" string
     departmentId: r.departmentId,
     department: {
       id: r.department.id,
@@ -58,9 +62,9 @@ export async function GET(req: Request) {
   }
 
   const { searchParams } = new URL(req.url);
-  const start = searchParams.get("start"); // ISO date
-  const end = searchParams.get("end"); // ISO date (exclusive upper bound day+1)
-  const location = searchParams.get("location"); // optional
+  const start = searchParams.get("start"); // "YYYY-MM-DD" (inclusive)
+  const end = searchParams.get("end"); // "YYYY-MM-DD" (inclusive)
+  const location = searchParams.get("location"); // optional: a specific location or VIEW_ALL_AULAS
 
   // Determine the where clause.
   const where: any = { estado: "CONFIRMADO" };
@@ -70,22 +74,29 @@ export async function GET(req: Request) {
     where.departmentId = me.departmentId;
   }
 
-  // Date range filter
+  // Date range filter (plain string comparison: "YYYY-MM-DD" sorts chronologically)
   if (start && end) {
-    const startDate = new Date(start);
-    const endDate = new Date(end);
-    where.fechaActividad = { gte: startDate, lt: endDate };
+    where.fechaActividad = { gte: start, lte: end };
   } else if (start) {
-    where.fechaActividad = { gte: new Date(start) };
+    where.fechaActividad = { gte: start };
   }
 
-  // Location filter (only allow locations the user can see)
+  // Location filter (only allow locations the user can see).
+  // The aggregate "Aula" view (VIEW_ALL_AULAS) returns reservations of every aula.
   if (location) {
     const allowed = getDepartmentLocations(me.department.code);
-    if (!allowed.includes(location)) {
-      return NextResponse.json({ reservations: [] });
+    if (isAllAulasView(location)) {
+      const canSeeAulas = allowed.some((l) => l.startsWith("AULA"));
+      if (!canSeeAulas && !me.department.canManageAll) {
+        return NextResponse.json({ reservations: [] });
+      }
+      where.lugar = { in: AULA_LIST };
+    } else {
+      if (!allowed.includes(location)) {
+        return NextResponse.json({ reservations: [] });
+      }
+      where.lugar = location;
     }
-    where.lugar = location;
   } else if (!me.department.canManageAll) {
     // Restrict to the department's allowed locations
     const allowed = getDepartmentLocations(me.department.code);
@@ -136,8 +147,9 @@ export async function POST(req: Request) {
   const contacto = body.contacto ? String(body.contacto).trim() : null;
   const estado = String(body.estado ?? "CONFIRMADO").trim();
 
-  const fechaRaw = body.fechaActividad;
+  const fechaRaw = typeof body.fechaActividad === "string" ? body.fechaActividad.trim() : "";
   if (!fechaRaw) errors.fechaActividad = "La fecha de la actividad es obligatoria";
+  else if (!isValidDateString(fechaRaw)) errors.fechaActividad = "Fecha inválida (formato esperado AAAA-MM-DD)";
   if (!nombreActividad) errors.nombreActividad = "El nombre de la actividad es obligatorio";
   if (!horarioInicio) errors.horarioInicio = "El horario de inicio es obligatorio";
   if (!horarioFin) errors.horarioFin = "El horario de finalización es obligatorio";
@@ -193,10 +205,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Validación fallida", details: errors }, { status: 400 });
   }
 
-  // Parse fecha as local date midnight
-  const fechaActividad = new Date(fechaRaw + "T00:00:00");
+  // fechaActividad is a plain "YYYY-MM-DD" string: no timezone conversion at all.
+  const fechaActividad = fechaRaw;
 
-  // Overlap check: any CONFIRMADO reservation for the same lugar + date whose time overlaps
+  // Overlap check: any CONFIRMADO reservation for the same lugar + same date
+  // (exact string match) whose time overlaps
   const existing = await db.reservation.findMany({
     where: { lugar, fechaActividad, estado: "CONFIRMADO" },
     select: { id: true, horarioInicio: true, horarioFin: true, nombreActividad: true },
@@ -205,7 +218,7 @@ export async function POST(req: Request) {
   if (conflict) {
     return NextResponse.json(
       {
-        error: `Conflicto de horario: ya existe una reserva confirmada "${conflict.nombreActividad}" (${conflict.horarioInicio}-${conflict.horarioFin}) en ${lugar} para esa fecha`,
+        error: `Conflicto de horario: ya existe una reserva confirmada "${conflict.nombreActividad}" (${conflict.horarioInicio}-${conflict.horarioFin}) en ${lugar} para el ${fechaActividad}`,
       },
       { status: 409 }
     );

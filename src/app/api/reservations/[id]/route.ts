@@ -6,6 +6,7 @@ import {
   timeToMinutes,
   canManageLocation,
   locationTypeOf,
+  isValidDateString,
 } from "@/lib/constants";
 
 export const runtime = "nodejs";
@@ -22,7 +23,7 @@ function serialize(r: any) {
   return {
     id: r.id,
     marcaTemporal: r.marcaTemporal.toISOString(),
-    fechaActividad: r.fechaActividad.toISOString(),
+    fechaActividad: r.fechaActividad, // plain "YYYY-MM-DD" string
     departmentId: r.departmentId,
     department: {
       id: r.department.id,
@@ -102,7 +103,12 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
   }
 
   if (body.fechaActividad !== undefined) {
-    data.fechaActividad = new Date(body.fechaActividad + "T00:00:00");
+    const v = String(body.fechaActividad).trim();
+    if (!isValidDateString(v)) {
+      errors.fechaActividad = "Fecha inválida (formato esperado AAAA-MM-DD)";
+    } else {
+      data.fechaActividad = v;
+    }
   }
 
   if (body.horarioInicio !== undefined) data.horarioInicio = String(body.horarioInicio).trim();

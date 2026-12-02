@@ -1,7 +1,9 @@
-// Seed script: creates departments, users, and some demo reservations.
-// Run with: bun run scripts/seed.ts
+// Seed script: creates departments, users, and demo reservations.
+// Run with: TZ=America/La_Paz bun run scripts/seed.ts
+// Dates are stored as plain "YYYY-MM-DD" strings (no timezone involved).
 import { PrismaClient } from "@prisma/client";
 import crypto from "crypto";
+import { format, startOfWeek, addDays } from "date-fns";
 
 const db = new PrismaClient();
 
@@ -26,10 +28,6 @@ const USERS = [
   { username: "plataforma", password: "plat2026", displayName: "Plataforma Estudiantil", code: "PLATAFORMA_ESTUDIANTIL" },
   { username: "informaciones", password: "info2026", displayName: "Informaciones", code: "INFORMACIONES" },
 ];
-
-function dateOnly(d: Date): Date {
-  return new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, 0, 0, 0);
-}
 
 async function main() {
   console.log("Seeding database...");
@@ -60,24 +58,42 @@ async function main() {
     console.log(`Created user: ${u.username}`);
   }
 
-  // Demo reservations: a few for today/this week to make the calendar look alive.
-  const today = dateOnly(new Date());
-  const addDays = (n: number) => dateOnly(new Date(today.getFullYear(), today.getMonth(), today.getDate() + n));
+  // Demo reservations for the current week (Monday..Sunday).
+  // fecha is a plain "YYYY-MM-DD" string: what you pick is what is stored.
+  const monday = startOfWeek(new Date(), { weekStartsOn: 1 });
+  const day = (offset: number) => format(addDays(monday, offset), "yyyy-MM-dd");
 
   const demo: Array<{
-    fecha: Date; dept: string; nombre: string; ini: string; fin: string; lugar: string;
+    fecha: string; dept: string; nombre: string; ini: string; fin: string; lugar: string;
     notas: string; resp: string; tipo: string; factura?: string; contacto: string; estado: string;
   }> = [
-    { fecha: today, dept: "SALA_DOCENTE", nombre: "Taller de Matematicas", ini: "09:00", fin: "11:00", lugar: "AULA 406", notas: "Proyector", resp: "Lic. Perez", tipo: "INTERNA", contacto: "perez@edu.bo", estado: "CONFIRMADO" },
-    { fecha: today, dept: "SALA_DOCENTE", nombre: "Clase de Fisica", ini: "14:00", fin: "16:00", lugar: "AULA 104", notas: "Laboratorio movil", resp: "Ing. Gomez", tipo: "INTERNA", contacto: "gomez@edu.bo", estado: "CONFIRMADO" },
-    { fecha: today, dept: "MARKETING", nombre: "Grabacion Institucional", ini: "08:00", fin: "10:00", lugar: "AUDITORIO", notas: "Camara y microfonos", resp: "Alvaro", tipo: "INTERNA", contacto: "alvaro@edu.bo", estado: "CONFIRMADO" },
-    { fecha: today, dept: "PLATAFORMA_ESTUDIANTIL", nombre: "Recreacion Deportiva", ini: "15:00", fin: "17:00", lugar: "CANCHA", notas: "Se requiere donaciones", resp: "Pedro", tipo: "INTERNA", contacto: "pedro@edu.bo", estado: "CONFIRMADO" },
-    { fecha: addDays(1), dept: "SALA_DOCENTE", nombre: "Examen Final", ini: "07:00", fin: "10:00", lugar: "AULA 201", notas: "Silencio", resp: "Lic. Quispe", tipo: "INTERNA", contacto: "quispe@edu.bo", estado: "CONFIRMADO" },
-    { fecha: addDays(1), dept: "MARKETING", nombre: "Conferencia Externa", ini: "18:00", fin: "21:00", lugar: "AUDITORIO", notas: "Catering", resp: "Sra. Rios", tipo: "EXTERNA - ALQUILER", factura: "324252", contacto: "rios@externa.com", estado: "CONFIRMADO" },
-    { fecha: addDays(2), dept: "PLATAFORMA_ESTUDIANTIL", nombre: "Torneo Interno", ini: "16:00", fin: "20:00", lugar: "CANCHA", notas: "Equipos completos", resp: "Pedro", tipo: "INTERNA", contacto: "pedro@edu.bo", estado: "CONFIRMADO" },
-    { fecha: addDays(2), dept: "SALA_DOCENTE", nombre: "Sesion Cancelada", ini: "11:00", fin: "12:00", lugar: "AULA 308", notas: "Cancelada por lluvia", resp: "Lic. Perez", tipo: "INTERNA", contacto: "perez@edu.bo", estado: "CANCELADO" },
-    { fecha: addDays(3), dept: "MARKETING", nombre: "Evento Corporativo", ini: "09:00", fin: "13:00", lugar: "AUDITORIO", notas: "Pantalla LED", resp: "Alvaro", tipo: "EXTERNA - ALQUILER", factura: "656757", contacto: "alvaro@externa.com", estado: "CONFIRMADO" },
-    { fecha: addDays(4), dept: "SALA_DOCENTE", nombre: "Seminario de Lenguas", ini: "13:00", fin: "15:00", lugar: "AULA 411", notas: "Audio", resp: "Lic. Mamani", tipo: "INTERNA", contacto: "mamani@edu.bo", estado: "CONFIRMADO" },
+    // ---- Monday: several aulas in parallel (great for the aggregate view) ----
+    { fecha: day(0), dept: "SALA_DOCENTE", nombre: "Clase de Quimica", ini: "07:00", fin: "08:00", lugar: "AULA 104", notas: "Laboratorio movil", resp: "Lic. Perez", tipo: "INTERNA", contacto: "perez@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(0), dept: "SALA_DOCENTE", nombre: "Taller de Matematicas", ini: "09:00", fin: "11:00", lugar: "AULA 406", notas: "Proyector", resp: "Lic. Perez", tipo: "INTERNA", contacto: "perez@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(0), dept: "SALA_DOCENTE", nombre: "Clase de Fisica", ini: "07:00", fin: "08:30", lugar: "AULA 201", notas: "", resp: "Ing. Gomez", tipo: "INTERNA", contacto: "gomez@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(0), dept: "SALA_DOCENTE", nombre: "Idiomas - Ingles", ini: "07:30", fin: "09:00", lugar: "AULA 312", notas: "Audio", resp: "Lic. Mamani", tipo: "INTERNA", contacto: "mamani@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(0), dept: "MARKETING", nombre: "Grabacion Institucional", ini: "08:00", fin: "10:00", lugar: "AUDITORIO", notas: "Camara y microfonos", resp: "Alvaro", tipo: "INTERNA", contacto: "alvaro@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(0), dept: "PLATAFORMA_ESTUDIANTIL", nombre: "Recreacion Deportiva", ini: "15:00", fin: "17:00", lugar: "CANCHA", notas: "Se requieren pelotas", resp: "Pedro", tipo: "INTERNA", contacto: "pedro@nur.edu", estado: "CONFIRMADO" },
+
+    // ---- Tuesday ----
+    { fecha: day(1), dept: "SALA_DOCENTE", nombre: "Examen Final", ini: "07:00", fin: "10:00", lugar: "AULA 201", notas: "Silencio", resp: "Lic. Quispe", tipo: "INTERNA", contacto: "quispe@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(1), dept: "SALA_DOCENTE", nombre: "Seminario de Lenguas", ini: "07:00", fin: "09:00", lugar: "AULA 411", notas: "Audio", resp: "Lic. Mamani", tipo: "INTERNA", contacto: "mamani@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(1), dept: "MARKETING", nombre: "Conferencia Externa", ini: "18:00", fin: "21:00", lugar: "AUDITORIO", notas: "Catering", resp: "Sra. Rios", tipo: "EXTERNA - ALQUILER", factura: "324252", contacto: "rios@externa.com", estado: "CONFIRMADO" },
+    { fecha: day(1), dept: "PLATAFORMA_ESTUDIANTIL", nombre: "Entrenamiento de Voleibol", ini: "16:00", fin: "18:00", lugar: "CANCHA", notas: "", resp: "Coach Lima", tipo: "INTERNA", contacto: "lima@nur.edu", estado: "CONFIRMADO" },
+
+    // ---- Wednesday ----
+    { fecha: day(2), dept: "SALA_DOCENTE", nombre: "Tutorias Academicas", ini: "08:00", fin: "10:00", lugar: "AULA 208", notas: "", resp: "Lic. Perez", tipo: "INTERNA", contacto: "perez@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(2), dept: "SALA_DOCENTE", nombre: "Clase de Programacion", ini: "08:00", fin: "10:00", lugar: "AULA 309", notas: "Laboratorio", resp: "Ing. Gomez", tipo: "INTERNA", contacto: "gomez@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(2), dept: "PLATAFORMA_ESTUDIANTIL", nombre: "Torneo Interno", ini: "16:00", fin: "20:00", lugar: "CANCHA", notas: "Equipos completos", resp: "Pedro", tipo: "INTERNA", contacto: "pedro@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(2), dept: "SALA_DOCENTE", nombre: "Sesion Cancelada", ini: "11:00", fin: "12:00", lugar: "AULA 308", notas: "Cancelada por lluvia", resp: "Lic. Perez", tipo: "INTERNA", contacto: "perez@nur.edu", estado: "CANCELADO" },
+
+    // ---- Thursday ----
+    { fecha: day(3), dept: "MARKETING", nombre: "Evento Corporativo", ini: "09:00", fin: "13:00", lugar: "AUDITORIO", notas: "Pantalla LED", resp: "Alvaro", tipo: "EXTERNA - ALQUILER", factura: "656757", contacto: "alvaro@externa.com", estado: "CONFIRMADO" },
+    { fecha: day(3), dept: "SALA_DOCENTE", nombre: "Clase de Redes", ini: "14:00", fin: "16:00", lugar: "AULA 403", notas: "", resp: "Ing. Gomez", tipo: "INTERNA", contacto: "gomez@nur.edu", estado: "CONFIRMADO" },
+
+    // ---- Friday ----
+    { fecha: day(4), dept: "SALA_DOCENTE", nombre: "Seminario de Lenguas", ini: "13:00", fin: "15:00", lugar: "AULA 411", notas: "Audio", resp: "Lic. Mamani", tipo: "INTERNA", contacto: "mamani@nur.edu", estado: "CONFIRMADO" },
+    { fecha: day(4), dept: "PLATAFORMA_ESTUDIANTIL", nombre: "Futbol de los Viernes", ini: "17:00", fin: "20:00", lugar: "CANCHA", notas: "", resp: "Pedro", tipo: "INTERNA", contacto: "pedro@nur.edu", estado: "CONFIRMADO" },
   ];
 
   for (const r of demo) {

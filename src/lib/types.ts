@@ -19,7 +19,7 @@ export interface UserSession {
 export interface ReservationData {
   id: string;
   marcaTemporal: string;
-  fechaActividad: string; // ISO date
+  fechaActividad: string; // plain "YYYY-MM-DD" date (no timezone)
   departmentId: string;
   department: DepartmentInfo;
   nombreActividad: string;

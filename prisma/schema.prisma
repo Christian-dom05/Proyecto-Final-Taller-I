@@ -36,7 +36,7 @@ model User {
 model Reservation {
   id            String   @id @default(cuid())
   marcaTemporal DateTime @default(now())
-  fechaActividad DateTime
+  fechaActividad String  // "YYYY-MM-DD" (plain text: immune to timezone shifts)
   departmentId  String
   department    Department @relation(fields: [departmentId], references: [id])
   nombreActividad String

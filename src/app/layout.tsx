@@ -15,13 +15,11 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Sistema de Reservas de Ambientes",
-  description: "Calendario de reservas de aulas, auditorio y cancha por departamento.",
-  keywords: ["reservas", "calendario", "aulas", "auditorio", "cancha", "departamentos"],
+  title: "Renur · Sistema de Reservas de Ambientes",
+  description:
+    "Renur: calendario de reservas de aulas, auditorio y cancha por departamento.",
+  keywords: ["Renur", "reservas", "calendario", "aulas", "auditorio", "cancha", "departamentos"],
   authors: [{ name: "Informaciones" }],
-  icons: {
-    icon: "https://z-cdn.chatglm.cn/z-ai/static/logo.svg",
-  },
 };
 
 export default function RootLayout({
@@ -30,7 +28,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang="es" suppressHydrationWarning>
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased bg-background text-foreground`}
       >
