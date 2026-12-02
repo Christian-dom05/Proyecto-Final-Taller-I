@@ -19,7 +19,6 @@ const HOUR_COL_WIDTH = 64; // px
 interface Props {
   weekStart: Date; // Monday 00:00
   reservations: ReservationData[];
-  showLocation?: boolean; // show the aula name on each block (aggregate "Aula" view)
   onSlotClick: (date: Date, startHour: number) => void;
   onReservationClick: (r: ReservationData) => void;
 }
@@ -82,7 +81,6 @@ function fmtHour(h: number) {
 export function CalendarGrid({
   weekStart,
   reservations,
-  showLocation = false,
   onSlotClick,
   onReservationClick,
 }: Props) {
@@ -222,27 +220,18 @@ export function CalendarGrid({
                       }}
                       title={`${r.nombreActividad}\n${r.horarioInicio} - ${r.horarioFin}\n${r.lugar}\n${r.department.name}\n${tipoReservaLabel(r.tipoReserva)}\nReservada: ${format(new Date(r.marcaTemporal), "d MMM yyyy, HH:mm", { locale: es })}`}
                     >
-                      {showLocation && (
-                        <div className="text-[10px] font-bold uppercase leading-tight truncate opacity-90">
-                          {r.lugar}
-                        </div>
-                      )}
-                      <div className="text-[11px] font-semibold leading-tight truncate">
-                        {r.horarioInicio}–{r.horarioFin}
+                      <div className="text-[10px] font-bold uppercase leading-tight truncate opacity-90">
+                        {r.lugar}
                       </div>
                       <div className="text-[11px] font-medium leading-tight truncate">
                         {r.nombreActividad}
                       </div>
-                      {height > 44 && (
-                        <div className="text-[10px] opacity-90 leading-tight truncate">
-                          {r.responsable}
-                        </div>
-                      )}
-                      {r.tipoReserva !== "INTERNA" && (
-                        <div className="text-[9px] font-bold uppercase leading-tight truncate opacity-80">
-                          {r.tipoReserva.includes("ALQUILER") ? "Alquiler" : "Préstamo"}
-                        </div>
-                      )}
+                      <div className="text-[10px] opacity-90 leading-tight truncate">
+                        {r.responsable}
+                      </div>
+                      <div className="text-[9px] opacity-75 leading-tight truncate">
+                        {r.horarioInicio}–{r.horarioFin}
+                      </div>
                     </button>
                   );
                 })}

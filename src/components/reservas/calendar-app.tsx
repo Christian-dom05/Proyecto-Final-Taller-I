@@ -343,7 +343,6 @@ export function CalendarApp() {
             <CalendarGrid
               weekStart={weekStart}
               reservations={reservations}
-              showLocation={viewingAllAulas}
               onSlotClick={handleSlotClick}
               onReservationClick={openEdit}
             />
