@@ -7,11 +7,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
-import { CalendarDays, Lock, User, Loader2, Eye, EyeOff } from "lucide-react";
+import { Separator } from "@/components/ui/separator";
+import { LogIn, Lock, User, Loader2, Eye, EyeOff, KeyRound } from "lucide-react";
 import Image from "next/image";
-import { DEFAULT_CREDENTIALS } from "@/lib/constants";
-import { deptStyle } from "@/lib/dept-ui";
 import { toast } from "sonner";
+import { ChangePasswordDialog } from "./change-password-dialog";
 
 export function LoginScreen() {
   const setUser = useAuthStore((s) => s.setUser);
@@ -19,6 +19,7 @@ export function LoginScreen() {
   const [password, setPassword] = useState("");
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
+  const [cpOpen, setCpOpen] = useState(false);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -49,11 +50,6 @@ export function LoginScreen() {
     } finally {
       setLoading(false);
     }
-  }
-
-  function fillDemo(u: string, p: string) {
-    setUsername(u);
-    setPassword(p);
   }
 
   return (
@@ -126,7 +122,7 @@ export function LoginScreen() {
                 </div>
               </div>
             </CardContent>
-            <CardFooter className="flex flex-col gap-3">
+            <CardFooter className="flex flex-col gap-4">
               <Button type="submit" className="w-full" disabled={loading}>
                 {loading ? (
                   <>
@@ -134,39 +130,26 @@ export function LoginScreen() {
                   </>
                 ) : (
                   <>
-                    <CalendarDays className="size-4 mr-2" /> Ingresar
+                    <LogIn className="size-4 mr-2" /> Ingresar
                   </>
                 )}
+              </Button>
+              <Separator className="bg-sky-100 dark:bg-slate-800" />
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => setCpOpen(true)}
+                className="w-full text-muted-foreground hover:text-blue-700 dark:hover:text-blue-300"
+              >
+                <KeyRound className="size-4 mr-2" />
+                Cambiar contraseña
               </Button>
             </CardFooter>
           </form>
         </Card>
-
-        <div className="mt-5 rounded-lg border border-dashed border-sky-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/40 p-3">
-          <p className="text-[11px] font-medium text-muted-foreground mb-2">
-            Demo
-          </p>
-          <div className="grid grid-cols-1 gap-2">
-            {DEFAULT_CREDENTIALS.map((c) => {
-              const s = deptStyle(c.department);
-              return (
-                <button
-                  key={c.username}
-                  type="button"
-                  onClick={() => fillDemo(c.username, c.password)}
-                  className="flex items-center justify-between rounded-md border border-sky-200 dark:border-slate-800 bg-white dark:bg-slate-950 px-3 py-2 text-left hover:border-blue-400 dark:hover:border-blue-800 hover:bg-sky-50/60 dark:hover:bg-sky-950/20 transition-colors"
-                >
-                  <span className="flex items-center gap-2">
-                    <span className={`size-2 rounded-full ${s.dotClass}`} />
-                    <span className="text-sm font-medium">{c.username}</span>
-                  </span>
-                  <span className="text-xs text-muted-foreground font-mono">{c.password}</span>
-                </button>
-              );
-            })}
-          </div>
-        </div>
       </div>
+
+      <ChangePasswordDialog open={cpOpen} onOpenChange={setCpOpen} requireUsername />
     </div>
   );
 }

@@ -22,13 +22,14 @@ import {
 } from "@/components/ui/select";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Calendar } from "@/components/ui/calendar";
-import { ChevronLeft, ChevronRight, Plus, LogOut, CalendarDays } from "lucide-react";
+import { ChevronLeft, ChevronRight, Plus, LogOut, CalendarDays, KeyRound } from "lucide-react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth-store";
 import { apiFetch } from "@/lib/api-client";
 import { CalendarGrid } from "./calendar-grid";
 import { ReservationForm } from "./reservation-form";
+import { ChangePasswordDialog } from "./change-password-dialog";
 import { deptStyle } from "@/lib/dept-ui";
 import {
   AUDITORIO,
@@ -114,6 +115,7 @@ export function CalendarApp() {
   const [defaultDate, setDefaultDate] = useState("");
   const [defaultStartHour, setDefaultStartHour] = useState<number | undefined>();
   const [defaultEndHour, setDefaultEndHour] = useState<number | undefined>();
+  const [cpOpen, setCpOpen] = useState(false);
 
   const refresh = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["reservations"] });
@@ -200,6 +202,17 @@ export function CalendarApp() {
               <span className={`size-2 rounded-full ${s.dotClass}`} />
               {user.displayName}
             </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setCpOpen(true)}
+              aria-label="Cambiar contraseña"
+              title="Cambiar contraseña"
+              className="text-muted-foreground hover:text-blue-700"
+            >
+              <KeyRound className="size-4" />
+              <span className="hidden sm:inline">Contraseña</span>
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -343,6 +356,9 @@ export function CalendarApp() {
           <span>Renur · {user.department.name}</span>
         </div>
       </footer>
+
+      {/* Change password dialog */}
+      <ChangePasswordDialog open={cpOpen} onOpenChange={setCpOpen} />
 
       {/* Reservation form dialog */}
       <ReservationForm

@@ -142,14 +142,6 @@ export function requiresInvoice(tipo: string): boolean {
 export const RESERVATION_STATES = ["CONFIRMADO", "CANCELADO"] as const;
 export type ReservationState = (typeof RESERVATION_STATES)[number];
 
-// Default credentials per department (seeded)
-export const DEFAULT_CREDENTIALS = [
-  { username: "sala.docente", password: "sala2026", department: "SALA_DOCENTE" },
-  { username: "marketing", password: "mkt2026", department: "MARKETING" },
-  { username: "plataforma", password: "plat2026", department: "PLATAFORMA_ESTUDIANTIL" },
-  { username: "informaciones", password: "info2026", department: "INFORMACIONES" },
-] as const;
-
 // Helper: get locations a department can reserve
 export function getDepartmentLocations(departmentCode: string): string[] {
   switch (departmentCode) {
