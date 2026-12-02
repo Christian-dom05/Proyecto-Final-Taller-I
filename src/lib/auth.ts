@@ -4,7 +4,14 @@ import { db } from "./db";
 import type { UserSession, DepartmentInfo } from "./types";
 
 const SECRET = process.env.AUTH_SECRET || "reservas-dev-secret-key-change-me";
-const COOKIE_NAME = "reservas_session";
+export const COOKIE_NAME = "reservas_session";
+
+export const COOKIE_OPTIONS = {
+  httpOnly: true,
+  sameSite: "lax" as const,
+  path: "/",
+  maxAge: 60 * 60 * 24 * 7, // 7 days
+};
 
 function sign(payload: string): string {
   const sig = crypto.createHmac("sha256", SECRET).update(payload).digest("hex");
@@ -38,21 +45,11 @@ export function verifyPassword(password: string, stored: string): boolean {
   return crypto.timingSafeEqual(Buffer.from(hash), Buffer.from(hashHex));
 }
 
-export async function createSession(userId: string): Promise<void> {
+// Create the signed session token. The caller is responsible for attaching it
+// to the outgoing NextResponse so the Set-Cookie header is reliably sent.
+export function createSessionToken(userId: string): string {
   const payload = JSON.stringify({ uid: userId, ts: Date.now() });
-  const token = sign(Buffer.from(payload).toString("base64url"));
-  const store = await cookies();
-  store.set(COOKIE_NAME, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    path: "/",
-    maxAge: 60 * 60 * 24 * 7, // 7 days
-  });
-}
-
-export async function destroySession(): Promise<void> {
-  const store = await cookies();
-  store.delete(COOKIE_NAME);
+  return sign(Buffer.from(payload).toString("base64url"));
 }
 
 export async function getCurrentUser(): Promise<UserSession | null> {

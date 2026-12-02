@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
-import { verifyPassword, createSession } from "@/lib/auth";
+import { verifyPassword, createSessionToken, COOKIE_NAME, COOKIE_OPTIONS } from "@/lib/auth";
 
 export const runtime = "nodejs";
 
@@ -23,9 +23,10 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Usuario o contraseña incorrectos" }, { status: 401 });
     }
 
-    await createSession(user.id);
-
-    return NextResponse.json({
+    // Build the signed session token and attach it directly to the response so
+    // the Set-Cookie header is reliably sent to the browser.
+    const token = createSessionToken(user.id);
+    const response = NextResponse.json({
       id: user.id,
       username: user.username,
       displayName: user.displayName,
@@ -38,6 +39,8 @@ export async function POST(req: Request) {
         locationType: user.department.locationType,
       },
     });
+    response.cookies.set(COOKIE_NAME, token, COOKIE_OPTIONS);
+    return response;
   } catch (e) {
     console.error("Login error:", e);
     return NextResponse.json({ error: "Error interno del servidor" }, { status: 500 });
