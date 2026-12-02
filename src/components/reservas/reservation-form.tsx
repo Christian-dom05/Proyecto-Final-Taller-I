@@ -1,31 +1,35 @@
 "use client";
 
 import { useEffect, useMemo, useState, useCallback } from "react";
+import { format } from "date-fns";
+import { es } from "date-fns/locale";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Loader2, Save, Ban } from "lucide-react";
+import { Loader2, Save, Ban, CalendarClock } from "lucide-react";
 import { toast } from "sonner";
 import { apiFetch } from "@/lib/api-client";
 import {
   HOUR_START,
   HOUR_END,
-  RESERVATION_TYPES,
-  RESERVATION_STATES,
   AUDITORIO,
   CANCHA,
+  EXTERNAL_SUBTYPES,
+  requiresInvoice,
+  splitTipoReserva,
   getDepartmentLocations,
 } from "@/lib/constants";
+import type { ReservationBaseType } from "@/lib/constants";
 import type { ReservationData, UserSession, DepartmentInfo } from "@/lib/types";
 
 interface Props {
@@ -92,13 +96,17 @@ export function ReservationForm({
   const [lugar, setLugar] = useState("");
   const [notas, setNotas] = useState("");
   const [responsable, setResponsable] = useState("");
-  const [tipoReserva, setTipoReserva] = useState<string>("INTERNA");
+  const [tipoBase, setTipoBase] = useState<ReservationBaseType>("INTERNA");
+  const [tipoSub, setTipoSub] = useState<string>("PRESTAMO");
   const [numeroFactura, setNumeroFactura] = useState("");
   const [contacto, setContacto] = useState("");
-  const [estado, setEstado] = useState<string>("CONFIRMADO");
   const [saving, setSaving] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Combined reservation type: INTERNA | EXTERNA - PRESTAMO | EXTERNA - ALQUILER
+  const tipoReserva = tipoBase === "EXTERNA" ? `EXTERNA - ${tipoSub}` : "INTERNA";
+  const needsInvoice = requiresInvoice(tipoReserva);
 
   // Determine which department owns a given location, to auto-suggest departmentId for Informaciones
   const ownerDeptForLocation = useCallback(
@@ -106,10 +114,10 @@ export function ReservationForm({
       if (loc.startsWith("AULA")) {
         return departments.find((d) => d.code === "SALA_DOCENTE")?.id ?? "";
       }
-      if (loc === "AUDITORIO") {
+      if (loc === AUDITORIO) {
         return departments.find((d) => d.code === "MARKETING")?.id ?? "";
       }
-      if (loc === "CANCHA") {
+      if (loc === CANCHA) {
         return departments.find((d) => d.code === "PLATAFORMA_ESTUDIANTIL")?.id ?? "";
       }
       return "";
@@ -121,7 +129,7 @@ export function ReservationForm({
   useEffect(() => {
     if (!open) return;
     if (initial) {
-      // fechaActividad is a plain "YYYY-MM-DD" string: use it directly.
+      const parts = splitTipoReserva(initial.tipoReserva);
       setFechaActividad(initial.fechaActividad);
       setDepartmentId(initial.departmentId);
       setNombreActividad(initial.nombreActividad);
@@ -130,13 +138,11 @@ export function ReservationForm({
       setLugar(initial.lugar);
       setNotas(initial.notas ?? "");
       setResponsable(initial.responsable);
-      setTipoReserva(initial.tipoReserva);
+      setTipoBase(parts.base);
+      setTipoSub(parts.sub || "PRESTAMO");
       setNumeroFactura(initial.numeroFactura ?? "");
       setContacto(initial.contacto ?? "");
-      setEstado(initial.estado);
     } else {
-      // When the calendar is on the aggregate "Aula" view there is no specific
-      // aula preselected: the user must pick one in this form.
       const loc = defaultLocation ?? "";
       setFechaActividad(defaultDate ?? "");
       setDepartmentId(canChooseDept ? ownerDeptForLocation(loc) : user.departmentId);
@@ -146,10 +152,10 @@ export function ReservationForm({
       setLugar(loc);
       setNotas("");
       setResponsable("");
-      setTipoReserva("INTERNA");
+      setTipoBase("INTERNA");
+      setTipoSub("PRESTAMO");
       setNumeroFactura("");
       setContacto("");
-      setEstado("CONFIRMADO");
     }
     setErrors({});
   }, [open, initial, defaultDate, defaultStartHour, defaultEndHour, defaultLocation, canChooseDept, user.departmentId, manageableLocations, ownerDeptForLocation]);
@@ -157,7 +163,6 @@ export function ReservationForm({
   function handleLugarChange(loc: string) {
     setLugar(loc);
     if (canChooseDept && !isEdit) {
-      // auto-select the owning department
       const owner = ownerDeptForLocation(loc);
       if (owner) setDepartmentId(owner);
     }
@@ -165,8 +170,8 @@ export function ReservationForm({
 
   function validate(): boolean {
     const e: Record<string, string> = {};
-    if (!fechaActividad) e.fechaActividad = "La fecha es obligatoria";
-    if (canChooseDept && !departmentId) e.departmentId = "Seleccione el departamento";
+    if (!fechaActividad) e.fechaActividad = "Seleccione una fecha";
+    if (canChooseDept && !departmentId) e.departmentId = "Seleccione el área";
     if (!nombreActividad.trim()) e.nombreActividad = "Obligatorio";
     if (!horarioInicio) e.horarioInicio = "Obligatorio";
     if (!horarioFin) e.horarioFin = "Obligatorio";
@@ -179,36 +184,31 @@ export function ReservationForm({
       if (f > HOUR_END * 60) e.horario = `Fin máximo ${pad(HOUR_END)}:00`;
       if (f <= s) e.horario = "El fin debe ser mayor que el inicio";
     }
-    if (!lugar) e.lugar = "Seleccione el aula o ambiente";
+    if (!lugar) e.lugar = "Seleccione el ambiente";
     if (!responsable.trim()) e.responsable = "Obligatorio";
-    if (tipoReserva === "EXTERNA - ALQUILER" && !numeroFactura.trim())
-      e.numeroFactura = "Requerido para reservas externas";
+    if (needsInvoice && !numeroFactura.trim())
+      e.numeroFactura = "Requerido para alquiler";
     setErrors(e);
     return Object.keys(e).length === 0;
-  }
-
-  async function buildPayload() {
-    return {
-      fechaActividad,
-      departmentId: canChooseDept ? departmentId : user.departmentId,
-      nombreActividad: nombreActividad.trim(),
-      horarioInicio,
-      horarioFin,
-      lugar,
-      notas: notas.trim() || undefined,
-      responsable: responsable.trim(),
-      tipoReserva,
-      numeroFactura: numeroFactura.trim() || undefined,
-      contacto: contacto.trim() || undefined,
-      estado,
-    };
   }
 
   async function handleSave() {
     if (!validate()) return;
     setSaving(true);
     try {
-      const payload = await buildPayload();
+      const payload = {
+        fechaActividad,
+        departmentId: canChooseDept ? departmentId : user.departmentId,
+        nombreActividad: nombreActividad.trim(),
+        horarioInicio,
+        horarioFin,
+        lugar,
+        notas: notas.trim() || undefined,
+        responsable: responsable.trim(),
+        tipoReserva,
+        numeroFactura: needsInvoice ? numeroFactura.trim() : undefined,
+        contacto: contacto.trim() || undefined,
+      };
       const url = isEdit ? `/api/reservations/${initial!.id}` : "/api/reservations";
       const res = await apiFetch(url, {
         method: isEdit ? "PATCH" : "POST",
@@ -259,20 +259,22 @@ export function ReservationForm({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl max-h-[92vh] overflow-y-auto">
+      <DialogContent aria-describedby={undefined} className="sm:max-w-2xl max-h-[92vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>{isEdit ? "Editar reserva" : "Nueva reserva"}</DialogTitle>
-          <DialogDescription>
-            {isEdit
-              ? "Modifique los campos y guarde. Al cambiar horario, el horario anterior volverá a estar disponible."
-              : "Complete los datos de la actividad a reservar."}
-          </DialogDescription>
+          {isEdit && initial && (
+            <p className="flex items-center gap-1.5 text-xs text-muted-foreground -mt-1">
+              <CalendarClock className="size-3.5" />
+              {initial.estado === "CANCELADO" ? "Cancelada" : "Registrada"} el{" "}
+              {format(new Date(initial.marcaTemporal), "d 'de' MMMM yyyy, HH:mm", { locale: es })}
+            </p>
+          )}
         </DialogHeader>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 py-1">
           {/* Fecha */}
           <div className="space-y-1.5">
-            <Label htmlFor="fecha">Fecha de la actividad *</Label>
+            <Label htmlFor="fecha">Fecha</Label>
             <Input
               id="fecha"
               type="date"
@@ -282,34 +284,12 @@ export function ReservationForm({
             {errors.fechaActividad && <p className="text-xs text-destructive">{errors.fechaActividad}</p>}
           </div>
 
-          {/* Departamento */}
-          {canChooseDept && (
-            <div className="space-y-1.5">
-              <Label htmlFor="dept">Área que realiza la actividad *</Label>
-              <Select value={departmentId} onValueChange={setDepartmentId}>
-                <SelectTrigger id="dept">
-                  <SelectValue placeholder="Seleccione..." />
-                </SelectTrigger>
-                <SelectContent>
-                  {departments
-                    .filter((d) => !d.canManageAll)
-                    .map((d) => (
-                      <SelectItem key={d.id} value={d.id}>
-                        {d.name}
-                      </SelectItem>
-                    ))}
-                </SelectContent>
-              </Select>
-              {errors.departmentId && <p className="text-xs text-destructive">{errors.departmentId}</p>}
-            </div>
-          )}
-
           {/* Lugar */}
           <div className="space-y-1.5">
-            <Label htmlFor="lugar">Lugar / Aula solicitada *</Label>
+            <Label htmlFor="lugar">Ambiente</Label>
             <Select value={lugar} onValueChange={handleLugarChange}>
               <SelectTrigger id="lugar">
-                <SelectValue placeholder="Seleccione el ambiente..." />
+                <SelectValue placeholder="Seleccione..." />
               </SelectTrigger>
               <SelectContent className="max-h-72">
                 {aulaOptions.length > 0 && (
@@ -337,9 +317,31 @@ export function ReservationForm({
             {errors.lugar && <p className="text-xs text-destructive">{errors.lugar}</p>}
           </div>
 
+          {/* Departamento (Informaciones) */}
+          {canChooseDept && (
+            <div className="space-y-1.5">
+              <Label htmlFor="dept">Área</Label>
+              <Select value={departmentId} onValueChange={setDepartmentId}>
+                <SelectTrigger id="dept">
+                  <SelectValue placeholder="Seleccione..." />
+                </SelectTrigger>
+                <SelectContent>
+                  {departments
+                    .filter((d) => !d.canManageAll)
+                    .map((d) => (
+                      <SelectItem key={d.id} value={d.id}>
+                        {d.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+              {errors.departmentId && <p className="text-xs text-destructive">{errors.departmentId}</p>}
+            </div>
+          )}
+
           {/* Nombre actividad */}
           <div className="space-y-1.5">
-            <Label htmlFor="nombre">Nombre de la actividad *</Label>
+            <Label htmlFor="nombre">Actividad</Label>
             <Input
               id="nombre"
               value={nombreActividad}
@@ -351,7 +353,7 @@ export function ReservationForm({
 
           {/* Horario inicio */}
           <div className="space-y-1.5">
-            <Label htmlFor="ini">Horario de inicio *</Label>
+            <Label htmlFor="ini">Inicio</Label>
             <Select value={horarioInicio} onValueChange={setHorarioInicio}>
               <SelectTrigger id="ini">
                 <SelectValue />
@@ -369,7 +371,7 @@ export function ReservationForm({
 
           {/* Horario fin */}
           <div className="space-y-1.5">
-            <Label htmlFor="fin">Horario de finalización *</Label>
+            <Label htmlFor="fin">Fin</Label>
             <Select value={horarioFin} onValueChange={setHorarioFin}>
               <SelectTrigger id="fin">
                 <SelectValue />
@@ -391,41 +393,71 @@ export function ReservationForm({
             </div>
           )}
 
-          {/* Tipo de reserva */}
+          {/* Tipo de reserva: INTERNA / EXTERNA */}
           <div className="space-y-1.5">
-            <Label htmlFor="tipo">Tipo de reserva *</Label>
-            <Select value={tipoReserva} onValueChange={setTipoReserva}>
-              <SelectTrigger id="tipo">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {RESERVATION_TYPES.map((t) => (
-                  <SelectItem key={t} value={t}>
-                    {t}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <Label>Tipo</Label>
+            <ToggleGroup
+              type="single"
+              value={tipoBase}
+              onValueChange={(v) => {
+                if (v) setTipoBase(v as ReservationBaseType);
+              }}
+              variant="outline"
+              className="w-full"
+            >
+              <ToggleGroupItem value="INTERNA" className="flex-1 data-[state=on]:bg-blue-900 data-[state=on]:text-white">
+                Interna
+              </ToggleGroupItem>
+              <ToggleGroupItem value="EXTERNA" className="flex-1 data-[state=on]:bg-blue-900 data-[state=on]:text-white">
+                Externa
+              </ToggleGroupItem>
+            </ToggleGroup>
+            {errors.tipoReserva && <p className="text-xs text-destructive">{errors.tipoReserva}</p>}
           </div>
 
-          {/* Número de factura (only external) */}
-          <div className="space-y-1.5">
-            <Label htmlFor="factura">
-              Número de factura {tipoReserva === "EXTERNA - ALQUILER" ? "*" : ""}
-            </Label>
-            <Input
-              id="factura"
-              value={numeroFactura}
-              onChange={(e) => setNumeroFactura(e.target.value)}
-              placeholder={tipoReserva === "EXTERNA - ALQUILER" ? "Requerido" : "Solo reservas externas"}
-              disabled={tipoReserva !== "EXTERNA - ALQUILER"}
-            />
-            {errors.numeroFactura && <p className="text-xs text-destructive">{errors.numeroFactura}</p>}
-          </div>
+          {/* Sub-tipo externo: Préstamo / Alquiler */}
+          {tipoBase === "EXTERNA" && (
+            <div className="space-y-1.5">
+              <Label>Modalidad</Label>
+              <ToggleGroup
+                type="single"
+                value={tipoSub}
+                onValueChange={(v) => {
+                  if (v) setTipoSub(v);
+                }}
+                variant="outline"
+                className="w-full"
+              >
+                {EXTERNAL_SUBTYPES.map((st) => (
+                  <ToggleGroupItem
+                    key={st.value}
+                    value={st.value}
+                    className="flex-1 data-[state=on]:bg-blue-900 data-[state=on]:text-white"
+                  >
+                    {st.label}
+                  </ToggleGroupItem>
+                ))}
+              </ToggleGroup>
+            </div>
+          )}
+
+          {/* Factura (solo alquiler externo) */}
+          {needsInvoice && (
+            <div className="space-y-1.5">
+              <Label htmlFor="factura">Factura N.º</Label>
+              <Input
+                id="factura"
+                value={numeroFactura}
+                onChange={(e) => setNumeroFactura(e.target.value)}
+                placeholder="Requerido"
+              />
+              {errors.numeroFactura && <p className="text-xs text-destructive">{errors.numeroFactura}</p>}
+            </div>
+          )}
 
           {/* Responsable */}
           <div className="space-y-1.5">
-            <Label htmlFor="resp">Nombre del responsable *</Label>
+            <Label htmlFor="resp">Responsable</Label>
             <Input
               id="resp"
               value={responsable}
@@ -437,7 +469,7 @@ export function ReservationForm({
 
           {/* Contacto */}
           <div className="space-y-1.5">
-            <Label htmlFor="contacto">Correo / contacto del responsable</Label>
+            <Label htmlFor="contacto">Contacto</Label>
             <Input
               id="contacto"
               value={contacto}
@@ -446,31 +478,9 @@ export function ReservationForm({
             />
           </div>
 
-          {/* Estado (only when editing) */}
-          {isEdit && (
-            <div className="space-y-1.5">
-              <Label htmlFor="estado">Estado de la reserva</Label>
-              <Select value={estado} onValueChange={setEstado} disabled>
-                <SelectTrigger id="estado">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {RESERVATION_STATES.map((s) => (
-                    <SelectItem key={s} value={s}>
-                      {s}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <p className="text-xs text-muted-foreground">
-                Use el botón Cancelar para cambiar el estado a CANCELADO.
-              </p>
-            </div>
-          )}
-
           {/* Notas */}
           <div className="space-y-1.5 sm:col-span-2">
-            <Label htmlFor="notas">Notas solicitadas</Label>
+            <Label htmlFor="notas">Notas</Label>
             <Textarea
               id="notas"
               value={notas}

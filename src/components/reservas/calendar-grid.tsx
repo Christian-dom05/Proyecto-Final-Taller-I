@@ -8,6 +8,7 @@ import {
   HOUR_END,
   HOUR_SLOTS,
   timeToMinutes,
+  tipoReservaLabel,
 } from "@/lib/constants";
 import { deptStyle } from "@/lib/dept-ui";
 import type { ReservationData } from "@/lib/types";
@@ -219,7 +220,7 @@ export function CalendarGrid({
                         left: `calc(${lane * widthPct}% + 2px)`,
                         width: `calc(${widthPct}% - 4px)`,
                       }}
-                      title={`${r.nombreActividad}\n${r.horarioInicio} - ${r.horarioFin}\n${r.lugar}\n${r.department.name}`}
+                      title={`${r.nombreActividad}\n${r.horarioInicio} - ${r.horarioFin}\n${r.lugar}\n${r.department.name}\n${tipoReservaLabel(r.tipoReserva)}\nReservada: ${format(new Date(r.marcaTemporal), "d MMM yyyy, HH:mm", { locale: es })}`}
                     >
                       {showLocation && (
                         <div className="text-[10px] font-bold uppercase leading-tight truncate opacity-90">
@@ -235,6 +236,11 @@ export function CalendarGrid({
                       {height > 44 && (
                         <div className="text-[10px] opacity-90 leading-tight truncate">
                           {r.responsable}
+                        </div>
+                      )}
+                      {r.tipoReserva !== "INTERNA" && (
+                        <div className="text-[9px] font-bold uppercase leading-tight truncate opacity-80">
+                          {r.tipoReserva.includes("ALQUILER") ? "Alquiler" : "Préstamo"}
                         </div>
                       )}
                     </button>

@@ -102,8 +102,42 @@ for (let h = HOUR_START; h < HOUR_END; h++) {
   HOUR_SLOTS.push(h);
 }
 
-export const RESERVATION_TYPES = ["INTERNA", "EXTERNA - ALQUILER"] as const;
+// Reservation types: INTERNA | EXTERNA - PRESTAMO | EXTERNA - ALQUILER
+export const RESERVATION_TYPES = ["INTERNA", "EXTERNA - PRESTAMO", "EXTERNA - ALQUILER"] as const;
 export type ReservationType = (typeof RESERVATION_TYPES)[number];
+
+// Base type (first step in the form): INTERNA | EXTERNA
+export type ReservationBaseType = "INTERNA" | "EXTERNA";
+
+// Sub-type shown only when the base type is EXTERNA
+export const EXTERNAL_SUBTYPES = [
+  { value: "PRESTAMO", label: "Préstamo" },
+  { value: "ALQUILER", label: "Alquiler" },
+] as const;
+export type ExternalSubtype = (string & {}) | "PRESTAMO" | "ALQUILER";
+
+// Split a stored tipoReserva into its base + external sub-type
+export function splitTipoReserva(tipo: string): { base: ReservationBaseType; sub: string } {
+  if (tipo === "INTERNA") return { base: "INTERNA", sub: "" };
+  if (tipo.startsWith("EXTERNA")) {
+    const sub = tipo.includes("ALQUILER") ? "ALQUILER" : "PRESTAMO";
+    return { base: "EXTERNA", sub };
+  }
+  return { base: "INTERNA", sub: "" };
+}
+
+// Human-friendly short label for a stored tipoReserva
+export function tipoReservaLabel(tipo: string): string {
+  if (tipo === "INTERNA") return "Interna";
+  if (tipo === "EXTERNA - ALQUILER") return "Externa · Alquiler";
+  if (tipo === "EXTERNA - PRESTAMO") return "Externa · Préstamo";
+  return tipo;
+}
+
+// Does this reservation type require an invoice number?
+export function requiresInvoice(tipo: string): boolean {
+  return tipo === "EXTERNA - ALQUILER";
+}
 
 export const RESERVATION_STATES = ["CONFIRMADO", "CANCELADO"] as const;
 export type ReservationState = (typeof RESERVATION_STATES)[number];

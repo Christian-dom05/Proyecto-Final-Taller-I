@@ -15,10 +15,10 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Renur · Sistema de Reservas de Ambientes",
+  title: "Renur",
   description:
-    "Renur: calendario de reservas de aulas, auditorio y cancha por departamento.",
-  keywords: ["Renur", "reservas", "calendario", "aulas", "auditorio", "cancha", "departamentos"],
+    "Renur: reservas de aulas, auditorio y cancha.",
+  keywords: ["Renur", "reservas", "calendario", "aulas", "auditorio", "cancha"],
   authors: [{ name: "Informaciones" }],
 };
 

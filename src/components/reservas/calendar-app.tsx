@@ -20,14 +20,16 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { ChevronLeft, ChevronRight, Plus, LogOut, MapPin } from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Calendar } from "@/components/ui/calendar";
+import { ChevronLeft, ChevronRight, Plus, LogOut, CalendarDays } from "lucide-react";
 import Image from "next/image";
 import { toast } from "sonner";
 import { useAuthStore } from "@/store/auth-store";
 import { apiFetch } from "@/lib/api-client";
 import { CalendarGrid } from "./calendar-grid";
 import { ReservationForm } from "./reservation-form";
-import { deptStyle, LOCATION_TYPE_LABELS } from "@/lib/dept-ui";
+import { deptStyle } from "@/lib/dept-ui";
 import {
   AUDITORIO,
   CANCHA,
@@ -35,7 +37,6 @@ import {
   defaultLocationView,
   getDepartmentLocations,
   isAllAulasView,
-  locationViewLabel,
 } from "@/lib/constants";
 import type { ReservationData, DepartmentInfo } from "@/lib/types";
 
@@ -45,6 +46,7 @@ export function CalendarApp() {
   const queryClient = useQueryClient();
 
   const [currentDate, setCurrentDate] = useState(() => new Date());
+  const [datePickerOpen, setDatePickerOpen] = useState(false);
   const weekStart = useMemo(
     () => startOfWeek(currentDate, { weekStartsOn: 1 }),
     [currentDate]
@@ -68,8 +70,6 @@ export function CalendarApp() {
 
   const [selectedLocation, setSelectedLocation] = useState<string>("");
   // Derive effective view: user choice overrides the department default
-  // (aggregate "Aula" view for Sala Docente/Informaciones, Auditorio for
-  // Marketing, Cancha for Plataforma Estudiantil).
   const effectiveLocation =
     selectedLocation || defaultLocationView(user.department.code);
 
@@ -149,6 +149,11 @@ export function CalendarApp() {
   function goToday() {
     setCurrentDate(new Date());
   }
+  function goToDate(d: Date | undefined) {
+    if (!d) return;
+    setCurrentDate(d);
+    setDatePickerOpen(false);
+  }
 
   async function handleLogout() {
     await logout();
@@ -186,9 +191,6 @@ export function CalendarApp() {
               <h1 className="text-lg font-bold tracking-tight text-blue-900 dark:text-white truncate leading-tight">
                 Renur
               </h1>
-              <p className="text-xs text-muted-foreground truncate">
-                Sistema de Reservas de Ambientes
-              </p>
             </div>
           </div>
           <div className="flex items-center gap-2 sm:gap-3">
@@ -215,56 +217,85 @@ export function CalendarApp() {
         {/* Toolbar */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2">
-            <Button variant="outline" size="icon" onClick={goPrev} aria-label="Semana anterior" className="border-sky-200 dark:border-slate-800">
-              <ChevronLeft className="size-4" />
-            </Button>
             <Button variant="outline" size="sm" onClick={goToday} className="border-sky-200 dark:border-slate-800">
               Hoy
             </Button>
-            <Button variant="outline" size="icon" onClick={goNext} aria-label="Semana siguiente" className="border-sky-200 dark:border-slate-800">
-              <ChevronRight className="size-4" />
-            </Button>
+            <div className="flex items-center gap-1">
+              <Button variant="outline" size="icon" onClick={goPrev} aria-label="Semana anterior" className="border-sky-200 dark:border-slate-800">
+                <ChevronLeft className="size-4" />
+              </Button>
+              <Button variant="outline" size="icon" onClick={goNext} aria-label="Semana siguiente" className="border-sky-200 dark:border-slate-800">
+                <ChevronRight className="size-4" />
+              </Button>
+            </div>
+            {/* Ir a fecha: navegador rápido por mes/año */}
+            <Popover open={datePickerOpen} onOpenChange={setDatePickerOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="icon"
+                  aria-label="Ir a una fecha"
+                  title="Ir a una fecha"
+                  className="border-sky-200 dark:border-slate-800"
+                >
+                  <CalendarDays className="size-4" />
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0" align="start">
+                <Calendar
+                  mode="single"
+                  selected={currentDate}
+                  onSelect={goToDate}
+                  locale={es}
+                  weekStartsOn={1}
+                  captionLayout="dropdown"
+                  startMonth={new Date(2024, 0)}
+                  endMonth={new Date(2032, 11)}
+                  formatters={{
+                    formatMonthDropdown: (date) => format(date, "MMM", { locale: es }),
+                    formatYearDropdown: (date) => format(date, "yyyy", { locale: es }),
+                  }}
+                  autoFocus
+                />
+              </PopoverContent>
+            </Popover>
             <div className="ml-1 text-sm sm:text-base font-semibold capitalize text-blue-950 dark:text-slate-100">
               {weekLabel}
             </div>
           </div>
 
           <div className="flex items-center gap-2">
-            {/* Location selector: Aula (todas) - Cancha - Auditorio + specific aulas */}
-            <div className="flex items-center gap-1.5">
-              <MapPin className="size-4 text-muted-foreground hidden sm:block" />
-              <Select value={effectiveLocation} onValueChange={setSelectedLocation}>
-                <SelectTrigger className="w-[190px] sm:w-[230px] bg-white dark:bg-slate-950">
-                  <SelectValue placeholder="Ambiente..." />
-                </SelectTrigger>
-                <SelectContent className="max-h-80">
-                  <SelectGroup>
-                    <SelectLabel>Ambientes</SelectLabel>
-                    {aulas.length > 0 && (
-                      <SelectItem value={VIEW_ALL_AULAS}>
-                        Aula — Todas las aulas
-                      </SelectItem>
-                    )}
-                    {hasCancha && (
-                      <SelectItem value={CANCHA}>Cancha</SelectItem>
-                    )}
-                    {hasAuditorio && (
-                      <SelectItem value={AUDITORIO}>Auditorio</SelectItem>
-                    )}
-                  </SelectGroup>
+            <Select value={effectiveLocation} onValueChange={setSelectedLocation}>
+              <SelectTrigger className="w-[190px] sm:w-[230px] bg-white dark:bg-slate-950">
+                <SelectValue placeholder="Ambiente..." />
+              </SelectTrigger>
+              <SelectContent className="max-h-80">
+                <SelectGroup>
+                  <SelectLabel>Ambientes</SelectLabel>
                   {aulas.length > 0 && (
-                    <SelectGroup>
-                      <SelectLabel>Aulas</SelectLabel>
-                      {aulas.map((aula) => (
-                        <SelectItem key={aula} value={aula}>
-                          {aula}
-                        </SelectItem>
-                      ))}
-                    </SelectGroup>
+                    <SelectItem value={VIEW_ALL_AULAS}>
+                      Todas las aulas
+                    </SelectItem>
                   )}
-                </SelectContent>
-              </Select>
-            </div>
+                  {hasCancha && (
+                    <SelectItem value={CANCHA}>Cancha</SelectItem>
+                  )}
+                  {hasAuditorio && (
+                    <SelectItem value={AUDITORIO}>Auditorio</SelectItem>
+                  )}
+                </SelectGroup>
+                {aulas.length > 0 && (
+                  <SelectGroup>
+                    <SelectLabel>Aulas</SelectLabel>
+                    {aulas.map((aula) => (
+                      <SelectItem key={aula} value={aula}>
+                        {aula}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                )}
+              </SelectContent>
+            </Select>
 
             <Button onClick={() => openCreate()} size="sm" className="shrink-0">
               <Plus className="size-4 mr-1.5" />
@@ -274,46 +305,13 @@ export function CalendarApp() {
           </div>
         </div>
 
-        {/* Info banner */}
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground bg-white dark:bg-slate-900/60 border border-sky-200/80 dark:border-slate-800 rounded-md px-3 py-2">
-          <span>
-            Horario disponible:{" "}
-            <strong className="text-blue-900 dark:text-slate-100">07:00 – 22:00</strong>
-          </span>
-          <span className="hidden sm:inline">•</span>
-          <span>
-            Viendo:{" "}
-            <strong className="text-blue-900 dark:text-slate-100">
-              {locationViewLabel(effectiveLocation)}
-            </strong>
-            {viewingAllAulas && (
-              <span className="text-amber-600 dark:text-amber-400 font-medium">
-                {" "}
-                (reservas de todas las aulas juntas)
-              </span>
-            )}
-          </span>
-          {user.department.canManageAll && (
-            <>
-              <span className="hidden sm:inline">•</span>
-              <span>
-                Modo anfitrión: ve reservas de{" "}
-                <strong className="text-blue-900 dark:text-slate-100">
-                  todos los departamentos
-                </strong>
-              </span>
-            </>
-          )}
-        </div>
-
-        {/* Legend (only Informaciones) */}
+        {/* Legend (Informaciones) */}
         {user.department.canManageAll && (
           <div className="flex flex-wrap items-center gap-3 text-xs">
-            <span className="text-muted-foreground">Departamentos:</span>
             {["SALA_DOCENTE", "MARKETING", "PLATAFORMA_ESTUDIANTIL"].map((code) => {
               const ds = deptStyle(code);
               return (
-                <span key={code} className="inline-flex items-center gap-1.5">
+                <span key={code} className="inline-flex items-center gap-1.5 text-muted-foreground">
                   <span className={`size-2.5 rounded-sm ${ds.dotClass}`} />
                   {ds.label}
                 </span>
@@ -338,44 +336,11 @@ export function CalendarApp() {
             />
           )}
         </div>
-
-        {/* Summary cards */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-          <SummaryCard
-            label="Reservas esta semana"
-            value={String(reservations.length)}
-            hint={`en ${locationViewLabel(effectiveLocation)}`}
-          />
-          <SummaryCard
-            label="Actividad más próxima"
-            value={reservations[0]?.nombreActividad ?? "—"}
-            hint={
-              reservations[0]
-                ? `${format(new Date(reservations[0].fechaActividad + "T00:00:00"), "EEE d MMM", { locale: es })} · ${reservations[0].horarioInicio}`
-                : "ninguna"
-            }
-          />
-          <SummaryCard
-            label="Departamento"
-            value={user.displayName}
-            hint={
-              user.department.canManageAll
-                ? "Anfitrión (todo)"
-                : LOCATION_TYPE_LABELS[user.department.locationType] ?? ""
-            }
-          />
-          <SummaryCard
-            label="Tipo visible"
-            value={user.department.canManageAll ? "Todos" : "Solo propias"}
-            hint="Permisos"
-          />
-        </div>
       </main>
 
       <footer className="mt-auto border-t border-sky-200/80 dark:border-slate-800 bg-white dark:bg-slate-950">
-        <div className="mx-auto max-w-[1400px] px-4 py-3 text-xs text-muted-foreground flex flex-col sm:flex-row items-center justify-between gap-1">
-          <span>Renur · Sistema de Reservas de Ambientes · {user.department.name}</span>
-          <span>Reservas solo entre 07:00 y 22:00 · CANCELADO oculta la reserva y libera el horario</span>
+        <div className="mx-auto max-w-[1400px] px-4 py-3 text-xs text-muted-foreground flex items-center justify-center sm:justify-between gap-1">
+          <span>Renur · {user.department.name}</span>
         </div>
       </footer>
 
@@ -392,30 +357,6 @@ export function CalendarApp() {
         defaultLocation={viewingAllAulas ? "" : effectiveLocation}
         onSaved={refresh}
       />
-    </div>
-  );
-}
-
-function SummaryCard({
-  label,
-  value,
-  hint,
-}: {
-  label: string;
-  value: string;
-  hint?: string;
-}) {
-  return (
-    <div className="rounded-lg border border-sky-200/80 dark:border-slate-800 bg-white dark:bg-slate-950 p-3">
-      <div className="text-[11px] uppercase tracking-wide text-muted-foreground font-semibold">
-        {label}
-      </div>
-      <div className="text-sm font-bold mt-1 truncate text-blue-950 dark:text-slate-100">
-        {value}
-      </div>
-      {hint && (
-        <div className="text-[11px] text-muted-foreground mt-0.5 truncate">{hint}</div>
-      )}
     </div>
   );
 }

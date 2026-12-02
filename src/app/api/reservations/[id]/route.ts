@@ -7,6 +7,7 @@ import {
   canManageLocation,
   locationTypeOf,
   isValidDateString,
+  requiresInvoice,
 } from "@/lib/constants";
 
 export const runtime = "nodejs";
@@ -133,7 +134,7 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
 
   if (body.tipoReserva !== undefined) {
     const v = String(body.tipoReserva).trim();
-    if (!["INTERNA", "EXTERNA - ALQUILER"].includes(v))
+    if (!["INTERNA", "EXTERNA - PRESTAMO", "EXTERNA - ALQUILER"].includes(v))
       errors.tipoReserva = "Tipo de reserva inválido";
     else data.tipoReserva = v;
   }
@@ -160,11 +161,11 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     errors.horario = "Los horarios deben estar entre 07:00 y 22:00, y el fin debe ser mayor que el inicio";
   }
 
-  // If external and invoice missing
+  // If external rental and invoice missing
   const tipo = data.tipoReserva ?? existing.tipoReserva;
   const factura = data.numeroFactura !== undefined ? data.numeroFactura : existing.numeroFactura;
-  if (tipo === "EXTERNA - ALQUILER" && !factura) {
-    errors.numeroFactura = "El número de factura es obligatorio para reservas externas";
+  if (requiresInvoice(tipo) && !factura) {
+    errors.numeroFactura = "El número de factura es obligatorio para alquileres externos";
   }
 
   // If changing to a CONFIRMADO state, or changing time/place/date, re-check overlaps (excluding self).
@@ -196,8 +197,8 @@ export async function PATCH(req: Request, { params }: { params: Promise<{ id: st
     return NextResponse.json({ error: "Validación fallida", details: errors }, { status: 400 });
   }
 
-  // Clear invoice when not external
-  if (tipo === "INTERNA") {
+  // Clear invoice when the type does not require it (interna / préstamo)
+  if (!requiresInvoice(tipo)) {
     data.numeroFactura = null;
   }
 

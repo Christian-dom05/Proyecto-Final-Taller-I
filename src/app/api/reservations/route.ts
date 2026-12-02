@@ -8,6 +8,7 @@ import {
   getDepartmentLocations,
   locationTypeOf,
   isValidDateString,
+  requiresInvoice,
   VIEW_ALL_AULAS,
   isAllAulasView,
   AULA_LIST,
@@ -156,7 +157,7 @@ export async function POST(req: Request) {
   if (!lugar) errors.lugar = "El lugar/aula es obligatorio";
   if (!responsable) errors.responsable = "El nombre del responsable es obligatorio";
   if (!tipoReserva) errors.tipoReserva = "El tipo de reserva es obligatorio";
-  if (!["INTERNA", "EXTERNA - ALQUILER"].includes(tipoReserva))
+  if (!["INTERNA", "EXTERNA - PRESTAMO", "EXTERNA - ALQUILER"].includes(tipoReserva))
     errors.tipoReserva = "Tipo de reserva inválido";
   if (!["CONFIRMADO", "CANCELADO"].includes(estado))
     errors.estado = "Estado inválido";
@@ -196,9 +197,9 @@ export async function POST(req: Request) {
     }
   }
 
-  // External reservation requires invoice number
-  if (tipoReserva === "EXTERNA - ALQUILER" && !numeroFactura) {
-    errors.numeroFactura = "El número de factura es obligatorio para reservas externas";
+  // Invoice number required only for external rentals (EXTERNA - ALQUILER)
+  if (requiresInvoice(tipoReserva) && !numeroFactura) {
+    errors.numeroFactura = "El número de factura es obligatorio para alquileres externos";
   }
 
   if (Object.keys(errors).length > 0) {
@@ -236,7 +237,7 @@ export async function POST(req: Request) {
       notas,
       responsable,
       tipoReserva,
-      numeroFactura: tipoReserva === "EXTERNA - ALQUILER" ? numeroFactura : null,
+      numeroFactura: requiresInvoice(tipoReserva) ? numeroFactura : null,
       contacto,
       estado,
       createdBy: me.id,

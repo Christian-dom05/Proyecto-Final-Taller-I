@@ -6,7 +6,7 @@ import { setToken } from "@/lib/api-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { CalendarDays, Lock, User, Loader2, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import { DEFAULT_CREDENTIALS } from "@/lib/constants";
@@ -77,17 +77,11 @@ export function LoginScreen() {
           <h1 className="text-3xl font-bold tracking-tight text-blue-900 dark:text-slate-50">
             Renur
           </h1>
-          <p className="text-sm text-muted-foreground mt-1 text-center">
-            Sistema de Reservas de Ambientes
-          </p>
         </div>
 
         <Card className="shadow-xl border-sky-200/70 dark:border-slate-800">
           <CardHeader>
             <CardTitle className="text-lg text-blue-950 dark:text-slate-100">Iniciar sesión</CardTitle>
-            <CardDescription>
-              Ingrese las credenciales de su departamento para continuar.
-            </CardDescription>
           </CardHeader>
           <form onSubmit={handleSubmit}>
             <CardContent className="space-y-4">
@@ -149,8 +143,8 @@ export function LoginScreen() {
         </Card>
 
         <div className="mt-5 rounded-lg border border-dashed border-sky-300 dark:border-slate-700 bg-white/70 dark:bg-slate-900/40 p-3">
-          <p className="text-xs font-semibold text-muted-foreground mb-2 uppercase tracking-wide">
-            Cuentas de demostración (clic para autocompletar)
+          <p className="text-[11px] font-medium text-muted-foreground mb-2">
+            Demo
           </p>
           <div className="grid grid-cols-1 gap-2">
             {DEFAULT_CREDENTIALS.map((c) => {
