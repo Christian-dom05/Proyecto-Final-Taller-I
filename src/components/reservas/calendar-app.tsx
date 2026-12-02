@@ -56,10 +56,15 @@ export function CalendarApp() {
   // Departments (for Informaciones to pick the area when creating)
   const deptsQuery = useQuery({
     queryKey: ["departments", user.id],
+    enabled: !!user.id,
     queryFn: async () => {
-      const res = await fetch("/api/departments");
-      const data = await res.json();
-      return data.departments as DepartmentInfo[];
+      try {
+        const res = await fetch("/api/departments");
+        const data = await res.json();
+        return (data?.departments as DepartmentInfo[]) ?? null;
+      } catch (err) {
+        throw err;
+      }
     },
     staleTime: Infinity,
   });
